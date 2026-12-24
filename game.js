@@ -96,6 +96,13 @@
     ];
     state.refundNotices = [];
     state.completionBursts = [];
+
+    // Overheating glass anodes linked to each autoclave node
+    state.anodes = [
+      { id: "left", x: 356, y: 318, temp: 0.22, rate: 0.018, phase: 0.4 },
+      { id: "center", x: 640, y: 172, temp: 0.28, rate: 0.022, phase: 1.9 },
+      { id: "right", x: 924, y: 318, temp: 0.2, rate: 0.017, phase: 3.4 },
+    ];
   }
 
   // --- Responsive High-DPI Canvas Scaling ---
@@ -247,6 +254,18 @@
                 });
               }
             }
+          }
+        }
+      }
+      // Update overheating glass anodes
+      if (state.anodes) {
+        for (const anode of state.anodes) {
+          const node = state.nodes ? state.nodes.find((n) => n.id === anode.id) : null;
+          const pressureFactor = node ? 0.55 + node.pressure * 0.95 : 1;
+          const coolFactor = node ? node.valveOpen * 0.032 : 0;
+          anode.temp = Math.max(0.1, Math.min(1, anode.temp + (anode.rate * pressureFactor - coolFactor) * dt));
+          if (anode.temp >= 1) {
+            setGameState(GameState.GAME_OVER);
           }
         }
       }
@@ -826,6 +845,69 @@
     ctx.restore();
   }
 
+  function drawGlassAnodes() {
+    if (!state.anodes) return;
+
+    ctx.save();
+    for (const a of state.anodes) {
+      const t = a.temp;
+      const critical = t >= 0.78;
+      const pulse = 0.85 + 0.15 * Math.sin(state.elapsed * (critical ? 12 : 4) + a.phase);
+
+      // Heat glow aura shifting amber -> orange -> crimson-white
+      const glowR = 34 + t * 28;
+      const r = 255;
+      const g = Math.round(186 - t * 118);
+      const b = Math.round(88 - t * 44);
+      const aura = ctx.createRadialGradient(a.x, a.y, 4, a.x, a.y, glowR);
+      aura.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${(0.22 + t * 0.42) * pulse})`);
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glass anode bulb
+      ctx.fillStyle = "rgba(18, 20, 26, 0.72)";
+      ctx.strokeStyle = critical
+        ? `rgba(255, 96, 62, ${0.85 * pulse})`
+        : "rgba(218, 178, 122, 0.4)";
+      ctx.lineWidth = critical ? 2 : 1.4;
+      ctx.beginPath();
+      ctx.roundRect(a.x - 14, a.y - 26, 28, 52, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing internal anode filament
+      ctx.strokeStyle = `rgba(${r}, ${Math.min(255, g + 30)}, ${b}, ${0.65 + 0.35 * pulse})`;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = `rgba(${r}, ${g}, ${b}, 0.9)`;
+      ctx.shadowBlur = 10 + t * 10;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y + 18);
+      ctx.lineTo(a.x, a.y - 16);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Brass cap
+      ctx.fillStyle = "#3a2e1f";
+      ctx.fillRect(a.x - 15, a.y + 20, 30, 8);
+
+      // Tiny heat percentage label / HOT warning
+      ctx.font = critical
+        ? 'bold 10px "Consolas", "Courier New", monospace'
+        : '9px "Consolas", "Courier New", monospace';
+      ctx.textAlign = "center";
+      ctx.fillStyle = critical ? "#ff7a52" : "rgba(230, 212, 182, 0.72)";
+      ctx.fillText(
+        critical ? `HOT ${Math.round(t * 100)}%` : `${Math.round(t * 100)}%`,
+        a.x,
+        a.y - 34
+      );
+    }
+    ctx.restore();
+  }
+
   function render() {
     // Map logical 1280x720 coordinate space to scaled HiDPI backing buffer
     const scaleX = canvas.width / LOGICAL_WIDTH;
@@ -843,6 +925,7 @@
     }
     drawAutoclaveChamber();
     drawSterilizationTrays();
+    drawGlassAnodes();
     drawPlayer();
     drawSteamWisps();
     drawMotes();
