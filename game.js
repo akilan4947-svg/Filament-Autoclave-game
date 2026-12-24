@@ -28,8 +28,8 @@
     displayHeight: LOGICAL_HEIGHT,
     pointer: { x: LOGICAL_WIDTH * 0.5, y: LOGICAL_HEIGHT * 0.5, inside: false },
     level: 1,
-    movesMax: 18,
-    movesLeft: 18,
+    movesMax: 24,
+    movesLeft: 24,
     failReason: "",
     motes: [],
     tubes: [],
@@ -1022,6 +1022,38 @@
     ctx.restore();
   }
 
+  function drawLevelTutorialBanner() {
+    if (state.level !== 1 || state.mode !== GameState.PLAYING) return;
+    const doneCount = state.trays ? state.trays.filter((t) => t.completed).length : 0;
+    if (state.trays && doneCount >= state.trays.length) return;
+
+    let tip = "LEVEL 1 TUTORIAL — Move with A/D (←/→), press [E] or click a valve to open, [Q] to close.";
+    if (state.movesLeft < state.movesMax) {
+      tip = "Keep each chamber inside its green SAFE band until trays reach 100%.";
+    }
+    if (doneCount >= 1) {
+      tip = "Tip: Finishing a tray at its exact target PSI refunds bonus moves!";
+    }
+
+    ctx.save();
+    const bw = 680;
+    const bx = LOGICAL_WIDTH * 0.5 - bw * 0.5;
+    const by = 92;
+    ctx.fillStyle = "rgba(10, 12, 16, 0.72)";
+    ctx.strokeStyle = "rgba(180, 145, 92, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, 26, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '12px "Consolas", "Courier New", monospace';
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(242, 222, 192, 0.9)";
+    ctx.fillText(tip, LOGICAL_WIDTH * 0.5, by + 17);
+    ctx.restore();
+  }
+
   function render() {
     // Map logical 1280x720 coordinate space to scaled HiDPI backing buffer
     const scaleX = canvas.width / LOGICAL_WIDTH;
@@ -1046,6 +1078,7 @@
     drawLabFrame();
     drawPointerReticle();
     drawPressureFlowHud();
+    drawLevelTutorialBanner();
     drawHudOverlay();
 
     if (state.mode === GameState.TITLE) {
