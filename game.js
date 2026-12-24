@@ -85,6 +85,7 @@
         completed: false,
       },
     ];
+    state.completionBursts = [];
   }
 
   // --- Responsive High-DPI Canvas Scaling ---
@@ -213,8 +214,26 @@
             tray.progress = Math.min(1, tray.progress + dt / tray.requiredTime);
             if (tray.progress >= 1) {
               tray.completed = true;
+              state.completionBursts.push({
+                x: node.x,
+                y: node.y - 68,
+                r: 14,
+                life: 0.9,
+                maxLife: 0.9,
+              });
             }
           }
+        }
+      }
+    }
+
+    if (state.completionBursts) {
+      for (let i = state.completionBursts.length - 1; i >= 0; i--) {
+        const b = state.completionBursts[i];
+        b.r += 72 * dt;
+        b.life -= dt;
+        if (b.life <= 0) {
+          state.completionBursts.splice(i, 1);
         }
       }
     }
@@ -439,6 +458,13 @@
     if (state.mode === GameState.PLAYING || state.mode === GameState.PAUSED) {
       ctx.textAlign = "right";
       ctx.fillText(`UPTIME: ${state.runTime.toFixed(1)}s`, LOGICAL_WIDTH - 42, 50);
+
+      if (state.trays && state.trays.length > 0) {
+        const doneCount = state.trays.filter((t) => t.completed).length;
+        ctx.textAlign = "left";
+        ctx.fillStyle = doneCount === state.trays.length ? "#8ccf7a" : "rgba(230, 212, 182, 0.72)";
+        ctx.fillText(`TRAYS: ${doneCount} / ${state.trays.length}`, 42, 72);
+      }
     }
 
     ctx.textAlign = "center";
@@ -731,6 +757,24 @@
         node.x,
         ty + 10
       );
+    }
+
+    // Expanding completion pulse rings
+    if (state.completionBursts) {
+      for (const b of state.completionBursts) {
+        const alpha = Math.max(0, b.life / b.maxLife);
+        ctx.strokeStyle = `rgba(140, 224, 128, ${alpha * 0.85})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(255, 224, 138, ${alpha * 0.55})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r * 0.65, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
