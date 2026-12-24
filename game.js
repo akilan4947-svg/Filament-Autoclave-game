@@ -60,6 +60,9 @@
         label: "T-01",
         targetMin: 0.3,
         targetMax: 0.65,
+        targetExact: 0.48,
+        refundMoves: 2,
+        refunded: false,
         requiredTime: 10,
         progress: 0,
         completed: false,
@@ -70,6 +73,9 @@
         label: "T-CORE",
         targetMin: 0.45,
         targetMax: 0.78,
+        targetExact: 0.62,
+        refundMoves: 3,
+        refunded: false,
         requiredTime: 14,
         progress: 0,
         completed: false,
@@ -80,11 +86,15 @@
         label: "T-02",
         targetMin: 0.25,
         targetMax: 0.6,
+        targetExact: 0.42,
+        refundMoves: 2,
+        refunded: false,
         requiredTime: 10,
         progress: 0,
         completed: false,
       },
     ];
+    state.refundNotices = [];
     state.completionBursts = [];
   }
 
@@ -221,8 +231,34 @@
                 life: 0.9,
                 maxLife: 0.9,
               });
+
+              // Exact-match move refund (only once per tray)
+              const exactPsi = Math.round(tray.targetExact * 100);
+              const currentPsi = Math.round(node.pressure * 100);
+              if (!tray.refunded && currentPsi === exactPsi) {
+                tray.refunded = true;
+                state.movesLeft = Math.min(state.movesMax, state.movesLeft + tray.refundMoves);
+                state.refundNotices.push({
+                  x: node.x,
+                  y: node.y - 110,
+                  text: `+${tray.refundMoves} MOVES (EXACT ${exactPsi} PSI)`,
+                  life: 1.6,
+                  maxLife: 1.6,
+                });
+              }
             }
           }
+        }
+      }
+    }
+
+    if (state.refundNotices) {
+      for (let i = state.refundNotices.length - 1; i >= 0; i--) {
+        const n = state.refundNotices[i];
+        n.y -= 28 * dt;
+        n.life -= dt;
+        if (n.life <= 0) {
+          state.refundNotices.splice(i, 1);
         }
       }
     }
@@ -774,6 +810,17 @@
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.r * 0.65, 0, Math.PI * 2);
         ctx.stroke();
+      }
+    }
+
+    // Floating exact-match move refund notices
+    if (state.refundNotices) {
+      ctx.font = 'bold 12px "Consolas", "Courier New", monospace';
+      ctx.textAlign = "center";
+      for (const n of state.refundNotices) {
+        const alpha = Math.max(0, n.life / n.maxLife);
+        ctx.fillStyle = `rgba(255, 218, 128, ${alpha})`;
+        ctx.fillText(n.text, n.x, n.y);
       }
     }
     ctx.restore();
