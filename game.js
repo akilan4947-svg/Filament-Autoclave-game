@@ -395,7 +395,7 @@
     ctx.fillStyle = "rgba(196, 172, 136, 0.5)";
     ctx.font = '12px "Consolas", "Courier New", monospace';
     if (state.mode === GameState.PLAYING) {
-      ctx.fillText("P / ESC — PAUSE CHAMBER", LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT - 36);
+      ctx.fillText("A/D OR ←/→ MOVE  •  W/↑ JUMP  •  P/ESC PAUSE", LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT - 36);
     }
     ctx.restore();
   }
@@ -455,6 +455,104 @@
     ctx.restore();
   }
 
+  function drawPlayer() {
+    const p = state.player;
+    const isMoving = Math.abs(p.vx) > 2;
+    const idleBob = Math.sin(state.elapsed * 3.2) * 1.8;
+    const walkBob = isMoving && p.grounded ? Math.abs(Math.sin(p.walkPhase)) * 3.5 : 0;
+    const bob = isMoving ? -walkBob : idleBob;
+    const legSwing = isMoving && p.grounded ? Math.sin(p.walkPhase) * 6 : 0;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // Subtle ground contact shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 18, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flip sprite to match facing direction
+    ctx.scale(p.facing, 1);
+
+    // Articulated metallic legs
+    ctx.strokeStyle = "#4b525e";
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-6, -16 + bob);
+    ctx.lineTo(-6 - legSwing, -2);
+    ctx.moveTo(6, -16 + bob);
+    ctx.lineTo(6 + legSwing, -2);
+    ctx.stroke();
+
+    // Brass boots
+    ctx.fillStyle = "#7a5c32";
+    ctx.fillRect(-10 - legSwing, -5, 9, 5);
+    ctx.fillRect(2 + legSwing, -5, 9, 5);
+
+    // Backpack vacuum canister
+    ctx.fillStyle = "#2b2318";
+    ctx.strokeStyle = "#785a32";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-18, -36 + bob, 9, 20, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Torso chassis
+    const bodyGrad = ctx.createLinearGradient(-11, -38 + bob, 11, -16 + bob);
+    bodyGrad.addColorStop(0, "#3a404a");
+    bodyGrad.addColorStop(1, "#1c2026");
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = "#8a683a";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-11, -38 + bob, 22, 23, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Small chest filament indicator
+    ctx.fillStyle = `rgba(255, 190, 92, ${0.72 + 0.25 * Math.sin(state.elapsed * 5)})`;
+    ctx.beginPath();
+    ctx.arc(3, -27 + bob, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Domed glass visor head
+    ctx.fillStyle = "#262b33";
+    ctx.strokeStyle = "#a37b46";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-12, -56 + bob, 24, 19, [10, 10, 5, 5]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing amber visor eye
+    ctx.fillStyle = "#ffbf66";
+    ctx.shadowColor = "rgba(255, 152, 42, 0.9)";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.roundRect(-1, -50 + bob, 10, 6, 3);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Antenna with blinking LED
+    ctx.strokeStyle = "#6e5a3e";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-4, -56 + bob);
+    ctx.lineTo(-4, -65 + bob);
+    ctx.stroke();
+
+    const blinkOn = Math.sin(state.elapsed * 4.5) > 0.1;
+    ctx.fillStyle = blinkOn ? "#f5a642" : "#5c3b14";
+    ctx.beginPath();
+    ctx.arc(-4, -66 + bob, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function drawPointerReticle() {
     if (!state.pointer.inside || state.mode !== GameState.PLAYING) return;
     const { x, y } = state.pointer;
@@ -483,6 +581,7 @@
       drawVacuumTube(tube);
     }
     drawAutoclaveChamber();
+    drawPlayer();
     drawSteamWisps();
     drawMotes();
     drawLabFrame();
@@ -522,6 +621,7 @@
 
     window.addEventListener("resize", resizeCanvas);
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerleave", onPointerLeave);
 
