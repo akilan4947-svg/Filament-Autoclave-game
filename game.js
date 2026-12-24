@@ -243,8 +243,10 @@
     if (state.mode === nextMode) return;
     state.mode = nextMode;
 
-    if (nextMode === GameState.PLAYING && state.runTime === 0) {
-      // Fresh run hook for future mechanics
+    if (nextMode === GameState.WIN) {
+      playSound("win");
+    } else if (nextMode === GameState.GAME_OVER) {
+      playSound("lose");
     }
   }
 
