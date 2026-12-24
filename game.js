@@ -10,6 +10,7 @@
     TITLE: "TITLE",
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
+    WIN: "WIN",
     GAME_OVER: "GAME_OVER",
   });
 
@@ -26,9 +27,75 @@
     displayWidth: LOGICAL_WIDTH,
     displayHeight: LOGICAL_HEIGHT,
     pointer: { x: LOGICAL_WIDTH * 0.5, y: LOGICAL_HEIGHT * 0.5, inside: false },
+    level: 1,
+    movesMax: 18,
+    movesLeft: 18,
+    failReason: "",
     motes: [],
     tubes: [],
   };
+
+  // --- Lightweight Web Audio Feedback ---
+  let audioCtx = null;
+  function playSound(type) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === "valve") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.08);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      } else if (type === "trayDone") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.1);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      } else if (type === "refund") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(784, now);
+        osc.frequency.setValueAtTime(1046.5, now + 0.09);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (type === "win") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(554.37, now + 0.12);
+        osc.frequency.setValueAtTime(659.25, now + 0.24);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        osc.start(now);
+        osc.stop(now + 0.62);
+      } else if (type === "lose") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(62, now + 0.45);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      }
+    } catch {
+      // Ignore audio errors if blocked by browser autoplay policy
+    }
+  }
 
   // --- Initialization ---
 
