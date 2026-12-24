@@ -166,10 +166,47 @@
 
     // Overheating glass anodes linked to each autoclave node
     state.anodes = [
-      { id: "left", x: 356, y: 318, temp: 0.22, rate: 0.018, phase: 0.4 },
-      { id: "center", x: 640, y: 172, temp: 0.28, rate: 0.022, phase: 1.9 },
-      { id: "right", x: 924, y: 318, temp: 0.2, rate: 0.017, phase: 3.4 },
+      { id: "left", x: 356, y: 318, temp: 0.22, rate: 0.018, phase: 0.4, status: "normal" },
+      { id: "center", x: 640, y: 172, temp: 0.28, rate: 0.022, phase: 1.9, status: "normal" },
+      { id: "right", x: 924, y: 318, temp: 0.2, rate: 0.017, phase: 3.4, status: "normal" },
     ];
+  }
+
+  function loadLevel(levelNum) {
+    state.level = levelNum;
+    state.runTime = 0;
+    state.failReason = "";
+    state.ventBursts = [];
+    state.completionBursts = [];
+    state.refundNotices = [];
+
+    if (levelNum === 2) {
+      // Level 2: Advanced 4-node interconnected array with tighter move budget
+      state.movesMax = 16;
+      state.movesLeft = 16;
+      state.nodes = [
+        { id: "n1", label: "B-01", x: 290, y: 535, w: 112, h: 210, heat: 0.46, pressure: 0.48, safeMin: 0.34, safeMax: 0.62, heatRate: 0.038, valveOpen: 0.2, valveAngle: 0.3 * Math.PI, valveSpin: 0, valveOffsetY: -62 },
+        { id: "n2", label: "CORE-A", x: 520, y: 535, w: 148, h: 280, heat: 0.58, pressure: 0.62, safeMin: 0.48, safeMax: 0.72, heatRate: 0.048, valveOpen: 0.15, valveAngle: 0.22 * Math.PI, valveSpin: 0, valveOffsetY: -68 },
+        { id: "n3", label: "CORE-B", x: 760, y: 535, w: 148, h: 280, heat: 0.54, pressure: 0.56, safeMin: 0.42, safeMax: 0.68, heatRate: 0.046, valveOpen: 0.2, valveAngle: 0.3 * Math.PI, valveSpin: 0, valveOffsetY: -68 },
+        { id: "n4", label: "B-02", x: 990, y: 535, w: 112, h: 210, heat: 0.44, pressure: 0.44, safeMin: 0.30, safeMax: 0.58, heatRate: 0.036, valveOpen: 0.25, valveAngle: 0.38 * Math.PI, valveSpin: 0, valveOffsetY: -62 },
+      ];
+      state.trays = [
+        { id: "t1", nodeId: "n1", label: "T-01", targetMin: 0.34, targetMax: 0.62, targetExact: 0.48, refundMoves: 2, refunded: false, requiredTime: 10, progress: 0, completed: false },
+        { id: "t2", nodeId: "n2", label: "T-A", targetMin: 0.48, targetMax: 0.72, targetExact: 0.60, refundMoves: 2, refunded: false, requiredTime: 12, progress: 0, completed: false },
+        { id: "t3", nodeId: "n3", label: "T-B", targetMin: 0.42, targetMax: 0.68, targetExact: 0.55, refundMoves: 2, refunded: false, requiredTime: 12, progress: 0, completed: false },
+        { id: "t4", nodeId: "n4", label: "T-02", targetMin: 0.30, targetMax: 0.58, targetExact: 0.44, refundMoves: 2, refunded: false, requiredTime: 10, progress: 0, completed: false },
+      ];
+      state.anodes = [
+        { id: "n1", x: 290, y: 268, temp: 0.32, rate: 0.024, phase: 0.2, status: "normal" },
+        { id: "n2", x: 520, y: 196, temp: 0.38, rate: 0.028, phase: 1.5, status: "normal" },
+        { id: "n3", x: 760, y: 196, temp: 0.36, rate: 0.027, phase: 2.8, status: "normal" },
+        { id: "n4", x: 990, y: 268, temp: 0.30, rate: 0.023, phase: 4.1, status: "normal" },
+      ];
+    } else {
+      state.movesMax = 24;
+      state.movesLeft = 24;
+      initLabProps();
+    }
   }
 
   // --- Responsive High-DPI Canvas Scaling ---
@@ -1077,7 +1114,11 @@
 
     ctx.fillStyle = "rgba(255, 206, 128, 0.9)";
     ctx.font = '16px "Consolas", "Courier New", monospace';
-    ctx.fillText("PRESS ENTER OR SPACE TO REPLAY", LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.58);
+    ctx.fillText(
+      state.level === 1 ? "PRESS ENTER OR SPACE FOR LEVEL 2" : "PRESS ENTER OR SPACE TO REPLAY",
+      LOGICAL_WIDTH * 0.5,
+      LOGICAL_HEIGHT * 0.58
+    );
     ctx.restore();
   }
 
