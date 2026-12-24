@@ -569,35 +569,66 @@
     if (!state.nodes || state.nodes.length === 0) return;
     if (state.mode !== GameState.PLAYING && state.mode !== GameState.PAUSED) return;
 
+    const bands = {
+      left: { min: 0.3, max: 0.65 },
+      center: { min: 0.45, max: 0.78 },
+      right: { min: 0.25, max: 0.6 },
+    };
+
     ctx.save();
-    ctx.font = '13px "Consolas", "Courier New", monospace';
-    ctx.textAlign = "center";
-
-    const parts = [];
-    for (let i = 0; i < state.nodes.length; i++) {
-      const n = state.nodes[i];
-      const psi = Math.round(n.pressure * 100);
-      parts.push(`${n.label}: ${psi} PSI`);
-      if (i < state.nodes.length - 1) {
-        const diff = n.pressure - state.nodes[i + 1].pressure;
-        const arrow = diff > 0.03 ? "→" : diff < -0.03 ? "←" : "↔";
-        parts.push(arrow);
-      }
-    }
-
-    const text = parts.join("   ");
-    const boxW = 420;
+    const boxW = 540;
+    const boxH = 56;
     const boxX = LOGICAL_WIDTH * 0.5 - boxW * 0.5;
-    ctx.fillStyle = "rgba(10, 12, 16, 0.72)";
-    ctx.strokeStyle = "rgba(180, 145, 92, 0.3)";
+    const boxY = 24;
+
+    ctx.fillStyle = "rgba(10, 12, 16, 0.78)";
+    ctx.strokeStyle = "rgba(180, 145, 92, 0.34)";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(boxX, 30, boxW, 28, 4);
+    ctx.roundRect(boxX, boxY, boxW, boxH, 5);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = "#f2dec0";
-    ctx.fillText(text, LOGICAL_WIDTH * 0.5, 48);
+    const colW = boxW / state.nodes.length;
+    ctx.textAlign = "center";
+
+    for (let i = 0; i < state.nodes.length; i++) {
+      const n = state.nodes[i];
+      const band = bands[n.id] || { min: n.safeMin ?? 0.3, max: n.safeMax ?? 0.7 };
+      const minPsi = Math.round(band.min * 100);
+      const maxPsi = Math.round(band.max * 100);
+      const psi = Math.round(n.pressure * 100);
+      const inSafe = n.pressure >= band.min && n.pressure <= band.max;
+      const status = inSafe ? "SAFE" : n.pressure < band.min ? "LOW" : "HIGH";
+      const color = inSafe ? "#8ccf7a" : n.pressure < band.min ? "#6ca8d8" : "#e8643c";
+
+      const cx = boxX + colW * (i + 0.5);
+
+      ctx.font = 'bold 12px "Consolas", "Courier New", monospace';
+      ctx.fillStyle = "#f2dec0";
+      ctx.fillText(`${n.label}: ${psi} PSI`, cx, boxY + 18);
+
+      ctx.font = '10px "Consolas", "Courier New", monospace';
+      ctx.fillStyle = color;
+      ctx.fillText(`${status}  [${minPsi}–${maxPsi}]`, cx, boxY + 32);
+
+      // Safe pressure band bar
+      const barW = colW - 36;
+      const barX = cx - barW * 0.5;
+      const barY = boxY + 40;
+      ctx.fillStyle = "#181b22";
+      ctx.fillRect(barX, barY, barW, 6);
+
+      // Highlighted safe zone segment
+      ctx.fillStyle = "rgba(140, 207, 122, 0.32)";
+      ctx.fillRect(barX + barW * band.min, barY, barW * (band.max - band.min), 6);
+
+      // Current pressure marker needle
+      const markerX = barX + barW * Math.max(0, Math.min(1, n.pressure));
+      ctx.fillStyle = color;
+      ctx.fillRect(markerX - 1.5, barY - 2, 3, 10);
+    }
+
     ctx.restore();
   }
 
