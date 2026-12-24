@@ -265,7 +265,15 @@
           const coolFactor = node ? node.valveOpen * 0.032 : 0;
           anode.temp = Math.max(0.1, Math.min(1, anode.temp + (anode.rate * pressureFactor - coolFactor) * dt));
           if (anode.temp >= 1) {
+            anode.status = "overheated";
+            state.failReason = "ANODE OVERHEATED";
             setGameState(GameState.GAME_OVER);
+          } else if (anode.temp >= 0.8) {
+            anode.status = "critical";
+          } else if (anode.temp >= 0.6) {
+            anode.status = "warning";
+          } else {
+            anode.status = "normal";
           }
         }
       }
@@ -848,31 +856,48 @@
   function drawGlassAnodes() {
     if (!state.anodes) return;
 
+    let anyCritical = false;
     ctx.save();
     for (const a of state.anodes) {
       const t = a.temp;
-      const critical = t >= 0.78;
-      const pulse = 0.85 + 0.15 * Math.sin(state.elapsed * (critical ? 12 : 4) + a.phase);
+      const status = a.status || (t >= 1 ? "overheated" : t >= 0.8 ? "critical" : t >= 0.6 ? "warning" : "normal");
+      const warning = status === "warning";
+      const critical = status === "critical" || status === "overheated";
+      if (critical) anyCritical = true;
+
+      const pulse = 0.85 + 0.15 * Math.sin(state.elapsed * (critical ? 14 : warning ? 7 : 4) + a.phase);
 
       // Heat glow aura shifting amber -> orange -> crimson-white
-      const glowR = 34 + t * 28;
+      const glowR = 34 + t * 30;
       const r = 255;
-      const g = Math.round(186 - t * 118);
-      const b = Math.round(88 - t * 44);
+      const g = Math.round(186 - t * 124);
+      const b = Math.round(88 - t * 48);
       const aura = ctx.createRadialGradient(a.x, a.y, 4, a.x, a.y, glowR);
-      aura.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${(0.22 + t * 0.42) * pulse})`);
+      aura.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${(0.22 + t * 0.44) * pulse})`);
       aura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
       ctx.arc(a.x, a.y, glowR, 0, Math.PI * 2);
       ctx.fill();
 
+      // Expanding danger ring when critical
+      if (critical) {
+        const ringCycle = (state.elapsed * 1.4 + a.phase) % 1;
+        ctx.strokeStyle = `rgba(255, 84, 52, ${(1 - ringCycle) * 0.65})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, 24 + ringCycle * 34, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       // Glass anode bulb
       ctx.fillStyle = "rgba(18, 20, 26, 0.72)";
       ctx.strokeStyle = critical
-        ? `rgba(255, 96, 62, ${0.85 * pulse})`
-        : "rgba(218, 178, 122, 0.4)";
-      ctx.lineWidth = critical ? 2 : 1.4;
+        ? `rgba(255, 88, 56, ${0.9 * pulse})`
+        : warning
+          ? `rgba(255, 168, 68, ${0.75 * pulse})`
+          : "rgba(218, 178, 122, 0.4)";
+      ctx.lineWidth = critical ? 2.2 : 1.4;
       ctx.beginPath();
       ctx.roundRect(a.x - 14, a.y - 26, 28, 52, 12);
       ctx.fill();
@@ -880,9 +905,9 @@
 
       // Glowing internal anode filament
       ctx.strokeStyle = `rgba(${r}, ${Math.min(255, g + 30)}, ${b}, ${0.65 + 0.35 * pulse})`;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = critical ? 3.6 : 3;
       ctx.shadowColor = `rgba(${r}, ${g}, ${b}, 0.9)`;
-      ctx.shadowBlur = 10 + t * 10;
+      ctx.shadowBlur = 10 + t * 12;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y + 18);
       ctx.lineTo(a.x, a.y - 16);
@@ -893,17 +918,39 @@
       ctx.fillStyle = "#3a2e1f";
       ctx.fillRect(a.x - 15, a.y + 20, 30, 8);
 
-      // Tiny heat percentage label / HOT warning
-      ctx.font = critical
+      // Status label
+      ctx.font = critical || warning
         ? 'bold 10px "Consolas", "Courier New", monospace'
         : '9px "Consolas", "Courier New", monospace';
       ctx.textAlign = "center";
-      ctx.fillStyle = critical ? "#ff7a52" : "rgba(230, 212, 182, 0.72)";
-      ctx.fillText(
-        critical ? `HOT ${Math.round(t * 100)}%` : `${Math.round(t * 100)}%`,
-        a.x,
-        a.y - 34
+      ctx.fillStyle = critical ? "#ff6b4a" : warning ? "#f5a642" : "rgba(230, 212, 182, 0.72)";
+      const pct = Math.round(t * 100);
+      const label =
+        status === "overheated"
+          ? "OVERHEAT"
+          : status === "critical"
+            ? `CRIT ${pct}%`
+            : status === "warning"
+              ? `WARN ${pct}%`
+              : `${pct}%`;
+      ctx.fillText(label, a.x, a.y - 34);
+    }
+
+    // Subtle pulsing crimson edge vignette during critical heat
+    if (anyCritical && state.mode === GameState.PLAYING) {
+      const dangerAlpha = 0.08 + 0.08 * Math.sin(state.elapsed * 10);
+      const vig = ctx.createRadialGradient(
+        LOGICAL_WIDTH * 0.5,
+        LOGICAL_HEIGHT * 0.5,
+        280,
+        LOGICAL_WIDTH * 0.5,
+        LOGICAL_HEIGHT * 0.5,
+        740
       );
+      vig.addColorStop(0, "rgba(255, 60, 36, 0)");
+      vig.addColorStop(1, `rgba(255, 60, 36, ${dangerAlpha})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
     }
     ctx.restore();
   }
