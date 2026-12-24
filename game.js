@@ -476,10 +476,14 @@
     ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
 
     drawBackground();
+    drawPressurePipes();
+    drawMetallicPlatforms();
+    drawWiring();
     for (const tube of state.tubes) {
       drawVacuumTube(tube);
     }
     drawAutoclaveChamber();
+    drawSteamWisps();
     drawMotes();
     drawLabFrame();
     drawPointerReticle();
