@@ -624,6 +624,7 @@
     window.addEventListener("keyup", onKeyUp);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointerleave", onPointerLeave);
 
     state.rafId = window.requestAnimationFrame(frame);
