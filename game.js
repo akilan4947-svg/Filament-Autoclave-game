@@ -248,8 +248,8 @@
     }
   }
 
-  function startNewRun() {
-    state.runTime = 0;
+  function startNewRun(levelNum = state.level) {
+    loadLevel(levelNum);
     setGameState(GameState.PLAYING);
   }
 
@@ -267,9 +267,16 @@
     const key = e.key.toLowerCase();
 
     if (key === "enter" || key === " ") {
-      if (state.mode === GameState.TITLE || state.mode === GameState.GAME_OVER) {
+      if (state.mode === GameState.TITLE) {
         e.preventDefault();
-        startNewRun();
+        startNewRun(1);
+      } else if (state.mode === GameState.GAME_OVER) {
+        e.preventDefault();
+        startNewRun(state.level);
+      } else if (state.mode === GameState.WIN) {
+        e.preventDefault();
+        const nextLevel = state.level === 1 ? 2 : 1;
+        startNewRun(nextLevel);
       } else if (state.mode === GameState.PAUSED) {
         e.preventDefault();
         setGameState(GameState.PLAYING);
@@ -285,9 +292,20 @@
       return;
     }
 
-    if (key === "r" && state.mode === GameState.GAME_OVER) {
+    if (key === "r" && state.mode !== GameState.TITLE) {
       e.preventDefault();
-      startNewRun();
+      startNewRun(state.level);
+      return;
+    }
+
+    if (
+      key === "m" &&
+      (state.mode === GameState.PAUSED ||
+        state.mode === GameState.WIN ||
+        state.mode === GameState.GAME_OVER)
+    ) {
+      e.preventDefault();
+      setGameState(GameState.TITLE);
     }
   }
 
