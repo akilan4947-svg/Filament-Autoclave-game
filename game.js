@@ -1054,6 +1054,33 @@
     ctx.restore();
   }
 
+  function drawWinOverlay() {
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 12, 10, 0.72)";
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#8ccf7a";
+    ctx.shadowColor = "rgba(140, 207, 122, 0.5)";
+    ctx.shadowBlur = 18;
+    ctx.font = 'bold 46px "Consolas", "Courier New", monospace';
+    ctx.fillText(`LEVEL ${state.level} COMPLETE`, LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.42);
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = "rgba(242, 222, 192, 0.9)";
+    ctx.font = '16px "Consolas", "Courier New", monospace';
+    ctx.fillText(
+      `ALL TRAYS STERILIZED  •  UPTIME: ${state.runTime.toFixed(1)}s  •  MOVES LEFT: ${state.movesLeft}`,
+      LOGICAL_WIDTH * 0.5,
+      LOGICAL_HEIGHT * 0.5
+    );
+
+    ctx.fillStyle = "rgba(255, 206, 128, 0.9)";
+    ctx.font = '16px "Consolas", "Courier New", monospace';
+    ctx.fillText("PRESS ENTER OR SPACE TO REPLAY", LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.58);
+    ctx.restore();
+  }
+
   function render() {
     // Map logical 1280x720 coordinate space to scaled HiDPI backing buffer
     const scaleX = canvas.width / LOGICAL_WIDTH;
@@ -1085,6 +1112,8 @@
       drawTitleOverlay();
     } else if (state.mode === GameState.PAUSED) {
       drawPausedOverlay();
+    } else if (state.mode === GameState.WIN) {
+      drawWinOverlay();
     } else if (state.mode === GameState.GAME_OVER) {
       drawGameOverOverlay();
     }
