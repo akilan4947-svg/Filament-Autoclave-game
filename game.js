@@ -51,6 +51,40 @@
       phase: Math.random() * Math.PI * 2,
       alpha: 0.14 + Math.random() * 0.34,
     }));
+
+    // Sealed sterilization trays placed inside each autoclave chamber
+    state.trays = [
+      {
+        id: "tray-left",
+        nodeId: "left",
+        label: "T-01",
+        targetMin: 0.3,
+        targetMax: 0.65,
+        requiredTime: 10,
+        progress: 0,
+        completed: false,
+      },
+      {
+        id: "tray-center",
+        nodeId: "center",
+        label: "T-CORE",
+        targetMin: 0.45,
+        targetMax: 0.78,
+        requiredTime: 14,
+        progress: 0,
+        completed: false,
+      },
+      {
+        id: "tray-right",
+        nodeId: "right",
+        label: "T-02",
+        targetMin: 0.25,
+        targetMax: 0.6,
+        requiredTime: 10,
+        progress: 0,
+        completed: false,
+      },
+    ];
   }
 
   // --- Responsive High-DPI Canvas Scaling ---
@@ -167,6 +201,22 @@
 
     if (state.mode === GameState.PLAYING) {
       state.runTime += dt;
+
+      // Advance sealed sterilization trays when their chamber pressure is in range
+      if (state.trays && state.nodes) {
+        for (const tray of state.trays) {
+          if (tray.completed) continue;
+          const node = state.nodes.find((n) => n.id === tray.nodeId);
+          if (!node) continue;
+          const inRange = node.pressure >= tray.targetMin && node.pressure <= tray.targetMax;
+          if (inRange) {
+            tray.progress = Math.min(1, tray.progress + dt / tray.requiredTime);
+            if (tray.progress >= 1) {
+              tray.completed = true;
+            }
+          }
+        }
+      }
     }
   }
 
@@ -632,6 +682,59 @@
     ctx.restore();
   }
 
+  function drawSterilizationTrays() {
+    if (!state.trays || !state.nodes || state.nodes.length === 0) return;
+
+    ctx.save();
+    for (const tray of state.trays) {
+      const node = state.nodes.find((n) => n.id === tray.nodeId);
+      if (!node) continue;
+
+      const inRange = node.pressure >= tray.targetMin && node.pressure <= tray.targetMax;
+      const trayW = node.w * 0.62;
+      const trayH = 22;
+      const tx = node.x - trayW * 0.5;
+      const ty = node.y - 40 - trayH - 18;
+
+      // Sealed metallic tray body
+      ctx.fillStyle = tray.completed ? "#1b2a1e" : "#22252b";
+      ctx.strokeStyle = tray.completed ? "#8ccf7a" : inRange ? "#f5a642" : "#6e5a3e";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, trayW, trayH, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Latch handle
+      ctx.strokeStyle = "rgba(230, 212, 182, 0.45)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(node.x - 10, ty - 2);
+      ctx.lineTo(node.x + 10, ty - 2);
+      ctx.stroke();
+
+      // Progress bar inside tray
+      const barW = trayW - 10;
+      const barX = tx + 5;
+      const barY = ty + trayH - 8;
+      ctx.fillStyle = "#0b0d11";
+      ctx.fillRect(barX, barY, barW, 4);
+      ctx.fillStyle = tray.completed ? "#8ccf7a" : inRange ? "#f5a642" : "#6ca8d8";
+      ctx.fillRect(barX, barY, barW * tray.progress, 4);
+
+      // Tiny tray label
+      ctx.fillStyle = tray.completed ? "#8ccf7a" : "rgba(230, 212, 182, 0.8)";
+      ctx.font = '9px "Consolas", "Courier New", monospace';
+      ctx.textAlign = "center";
+      ctx.fillText(
+        tray.completed ? "DONE" : `${tray.label} ${Math.round(tray.progress * 100)}%`,
+        node.x,
+        ty + 10
+      );
+    }
+    ctx.restore();
+  }
+
   function render() {
     // Map logical 1280x720 coordinate space to scaled HiDPI backing buffer
     const scaleX = canvas.width / LOGICAL_WIDTH;
@@ -648,6 +751,7 @@
       drawVacuumTube(tube);
     }
     drawAutoclaveChamber();
+    drawSterilizationTrays();
     drawPlayer();
     drawSteamWisps();
     drawMotes();
