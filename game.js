@@ -565,6 +565,42 @@
     ctx.restore();
   }
 
+  function drawPressureFlowHud() {
+    if (!state.nodes || state.nodes.length === 0) return;
+    if (state.mode !== GameState.PLAYING && state.mode !== GameState.PAUSED) return;
+
+    ctx.save();
+    ctx.font = '13px "Consolas", "Courier New", monospace';
+    ctx.textAlign = "center";
+
+    const parts = [];
+    for (let i = 0; i < state.nodes.length; i++) {
+      const n = state.nodes[i];
+      const psi = Math.round(n.pressure * 100);
+      parts.push(`${n.label}: ${psi} PSI`);
+      if (i < state.nodes.length - 1) {
+        const diff = n.pressure - state.nodes[i + 1].pressure;
+        const arrow = diff > 0.03 ? "→" : diff < -0.03 ? "←" : "↔";
+        parts.push(arrow);
+      }
+    }
+
+    const text = parts.join("   ");
+    const boxW = 420;
+    const boxX = LOGICAL_WIDTH * 0.5 - boxW * 0.5;
+    ctx.fillStyle = "rgba(10, 12, 16, 0.72)";
+    ctx.strokeStyle = "rgba(180, 145, 92, 0.3)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(boxX, 30, boxW, 28, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f2dec0";
+    ctx.fillText(text, LOGICAL_WIDTH * 0.5, 48);
+    ctx.restore();
+  }
+
   function render() {
     // Map logical 1280x720 coordinate space to scaled HiDPI backing buffer
     const scaleX = canvas.width / LOGICAL_WIDTH;
@@ -586,6 +622,7 @@
     drawMotes();
     drawLabFrame();
     drawPointerReticle();
+    drawPressureFlowHud();
     drawHudOverlay();
 
     if (state.mode === GameState.TITLE) {
